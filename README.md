@@ -35,17 +35,18 @@ https://github.com/user-attachments/assets/f332debd-9a12-4c38-81a4-b992d62ee6b4
 
 ### 1. PDF Indexing
 - Extracts text from each page using PDFBox
-- Splits into clean sentence-based units
-- Combines sentences into chunks of ~1024 characters with 1-sentence overlap
+- Splits text into sentences, then groups them into chunks:
+  - **PDFs you pick:** semantic chunking. A new chunk starts when consecutive sentences' embedding similarity drops below 0.70
+  - **"Use all PDFs on device":** sliding windows of ~1024 characters with a 1-sentence overlap
 - Encodes all chunks using ONNX `all-MiniLM-L6-v2` model
 - Compresses embeddings using **FAISS Product Quantization (PQ)**
-- Stores only metadata (PDF URI, page, offset), not the chunk text itself
+- Stores only metadata (PDF URI, page, character offsets) and the chunk's TF-IDF keywords, not the chunk text itself
 
 ### 2. Query Execution
 - User query is embedded using ONNX `all-MiniLM-L6-v2` model
-- FAISS returns top-k chunk IDs based on PQ-compressed vector similarity (nearest neighbours approach)
-- Matching metadata is used to extract chunk text on the fly
-- TF-IDF keyword overlap further refines relevance
+- FAISS returns the top-5 chunk IDs by PQ-compressed vector similarity (nearest neighbours)
+- Each chunk's TF-IDF keywords are matched against the query's keywords
+- The 2 best semantic matches and the 2 best keyword matches are combined, and their text is re-extracted from the PDFs
 - Combined context is used to prompt a local SLM (Qwen) to generate the answer
 
 > This reduces memory footprint and ensures that deleted PDFs cannot be queried later (privacy by design).
@@ -54,9 +55,9 @@ https://github.com/user-attachments/assets/f332debd-9a12-4c38-81a4-b992d62ee6b4
 
 ## 🛠️ Technical Highlights
 
-- ✨ **Efficient Compression**: FAISS PQ compresses 384-dim vectors at **32x**, enabling 1000 PDFs to fit in ~2.4MB (upto 97x can be obtained with a compromize on performance).
+- ✨ **Efficient Compression**: FAISS PQ (48 sub-quantizers × 8 bits) stores each 384-dim float vector in 48 bytes instead of 1,536, a **32x** reduction. 2.4 MB holds ~50,000 chunks (about 1,000 PDFs at ~50 chunks each). Up to 97x is possible with a quality trade-off.
 - ✨ **FAISS Tradeoff**: Slight drop in search quality from PQ vs flat index — but acceptable for mobile efficiency.
-- ✨ **Metadata-Only Storage**: Chunks are not stored — only chunkID + PDF location + offset are. Text is extracted on-demand.
+- ✨ **Metadata-Only Storage**: Chunk text is not stored, only chunk ID, PDF location, offsets and keywords. Text is extracted on demand.
 - ✨ **Privacy by Design**: If a PDF is deleted from storage, its chunks become inaccessible.
 
 ---
@@ -107,6 +108,18 @@ git submodule update --init --recursive
 
 - [ ] **Improve system prompt**  
   Design a robust, guardrailed prompt template that guides the SLM to avoid hallucinations and respect query constraints
+
+- [ ] **Reuse the llama.cpp context across questions**  
+  Each inference call currently creates a new 30K-token context and sampler without freeing the previous ones. Create them once at model load, clear the KV cache between questions, and free them on shutdown
+
+- [ ] **Lower sampling temperature for grounded answers**  
+  Sampling uses temperature 0.9; a lower value (about 0.2) suits answers that must stay close to the retrieved context
+
+- [ ] **Use the system document picker instead of all-files access**  
+  Replace `MANAGE_EXTERNAL_STORAGE` with the Storage Access Framework, and raise `targetSdkVersion` from 28 to a current level
+
+- [ ] **Build `libcommon.a` from the llama.cpp submodule**  
+  The prebuilt 46 MB static libraries under `jniLibs/` could be built by CMake from the pinned submodule instead of being committed
 
 ---
 

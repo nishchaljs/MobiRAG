@@ -47,6 +47,6 @@ ipch/
 #mac
 .DS_Store
 
-
-
-
+# Android native (CMake/NDK) build output
+.cxx/
+**/.cxx/
