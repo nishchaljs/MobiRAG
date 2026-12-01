@@ -1,7 +1,0 @@
-Executable : /opt/homebrew/bin/ninja
-arguments : 
--C
-/Users/nishchaljagadeesha/StudioProjects/android-faiss/app/.cxx/Debug/4e91h35h/arm64-v8a
-faiss
-jvmArgs : 
-

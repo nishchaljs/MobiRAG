@@ -1,3 +1,0 @@
-ninja: Entering directory `/Users/nishchaljagadeesha/StudioProjects/android-faiss/app/.cxx/Debug/3u1nr5lq/arm64-v8a'
-[1/2] Building CXX object CMakeFiles/faiss.dir/native-lib.cpp.o
-[2/2] Linking CXX shared library /Users/nishchaljagadeesha/StudioProjects/android-faiss/app/build/intermediates/cxx/Debug/3u1nr5lq/obj/arm64-v8a/libfaiss.so
